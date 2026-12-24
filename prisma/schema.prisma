@@ -1,0 +1,179 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id           String     @id @default(cuid())
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  passwordHash String
+  logs         AuditLog[]
+}
+
+model Student {
+  id             String       @id @default(cuid())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  studentCode    String       @unique @default(cuid())
+  fullName       String
+  phoneNumber    String
+  alternatePhone String?
+  email          String?
+  dateOfBirth    String?
+  address        String
+  courses        Enrollment[]
+
+  @@index([phoneNumber])
+}
+
+model TimeSlot {
+  id        String            @id @default(cuid())
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  shift     String
+  startTime String            @unique
+  endTime   String
+  isActive  Boolean           @default(true)
+  requests  BookingRequest[]
+  courses   Enrollment[]
+  days      SlotReservation[]
+  blocks    BlockedSlot[]
+}
+
+model BookingRequest {
+  id                 String      @id @default(cuid())
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  requestCode        String      @unique @default(cuid())
+  fullName           String
+  phoneNumber        String
+  personalDetails    Json
+  requestedSlotId    String
+  slot               TimeSlot    @relation(fields: [requestedSlotId], references: [id])
+  requestedStartDate String
+  requestedEndDate   String
+  status             String      @default("Pending")
+  rejectionReason    String?
+  reviewedAt         DateTime?
+  course             Enrollment?
+
+  @@index([phoneNumber, status])
+  @@index([status, requestedStartDate])
+}
+
+model Enrollment {
+  bill             Bill?
+  id               String            @id @default(cuid())
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  studentId        String
+  student          Student           @relation(fields: [studentId], references: [id])
+  bookingRequestId String            @unique
+  request          BookingRequest    @relation(fields: [bookingRequestId], references: [id])
+  currentSlotId    String
+  slot             TimeSlot          @relation(fields: [currentSlotId], references: [id])
+  startDate        String
+  endDate          String
+  totalDays        Int               @default(15)
+  status           String            @default("Active")
+  archived         Boolean           @default(false)
+  days             SlotReservation[]
+  entries          Attendance[]
+
+  @@index([studentId, status])
+}
+
+model SlotReservation {
+  id            String      @id @default(cuid())
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  enrollmentId  String
+  course        Enrollment  @relation(fields: [enrollmentId], references: [id])
+  slotId        String
+  slot          TimeSlot    @relation(fields: [slotId], references: [id])
+  scheduledDate String
+  status        String      @default("Reserved")
+  entry         Attendance?
+
+  @@unique([enrollmentId, scheduledDate])
+  @@index([scheduledDate, slotId])
+}
+
+model Attendance {
+  dailyPhone     String?
+  id             String          @id @default(cuid())
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  enrollmentId   String
+  course         Enrollment      @relation(fields: [enrollmentId], references: [id])
+  reservationId  String          @unique
+  reservation    SlotReservation @relation(fields: [reservationId], references: [id])
+  dayNumber      Int
+  scheduledDate  String
+  entryTimestamp DateTime?       @db.Timestamptz
+  status         String          @default("Pending")
+
+  @@unique([enrollmentId, scheduledDate])
+  @@unique([enrollmentId, dayNumber])
+}
+
+model BlockedSlot {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  slotId      String
+  slot        TimeSlot @relation(fields: [slotId], references: [id])
+  blockedDate String
+  reason      String
+
+  @@unique([slotId, blockedDate])
+}
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  adminId       String
+  admin         Admin    @relation(fields: [adminId], references: [id])
+  action        String
+  entityType    String
+  entityId      String
+  previousValue Json?
+  newValue      Json?
+
+  @@index([createdAt])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  role      String
+  subject   String
+  expires   DateTime
+  payload   Json?
+
+  @@index([expires])
+}
+
+model Settings {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  data      Json
+}
+
+model Bill {
+  id           Int        @id @default(autoincrement())
+  enrollmentId String     @unique
+  course       Enrollment @relation(fields: [enrollmentId], references: [id])
+  studentName  String
+  studentCode  String
+  issuedAt     DateTime   @db.Timestamptz
+  amount       Int        @default(4000)
+}
