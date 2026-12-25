@@ -25,10 +25,22 @@ export async function browserTest(app) {
       .getByRole("heading", { name: title, exact: true })
       .first()
       .waitFor();
-    for(const width of [320,768,390]){
-      await page.setViewportSize({width,height:844})
-      const overflow=await page.evaluate(()=>Array.from(document.querySelectorAll("html,section,aside,.records,.hero,.actions,.slot-grid")).filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className||el.tagName))
-      assert.deepEqual(overflow,[],title+" "+width+"px overflow: "+overflow)
+    for (const width of [320, 768, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const overflow = await page.evaluate(() =>
+        Array.from(
+          document.querySelectorAll(
+            "html,section,aside,.records,.hero,.actions,.slot-grid",
+          ),
+        )
+          .filter((el) => el.scrollWidth > el.clientWidth + 1)
+          .map((el) => el.className || el.tagName),
+      );
+      assert.deepEqual(
+        overflow,
+        [],
+        title + " " + width + "px overflow: " + overflow,
+      );
     }
   };
   try {
@@ -79,7 +91,7 @@ export async function browserTest(app) {
       await click(name);
       await check(name);
       if (name === "Booking Requests") {
-        await page.screenshot({path:".local/requests.png"})
+        await page.screenshot({ path: ".local/requests.png" });
         await click("View request");
         await click("Approve");
         await page.getByText("Changes saved").waitFor();
@@ -87,6 +99,20 @@ export async function browserTest(app) {
       if (name === "All Students") {
         await click("View Student");
         await check("Student profile");
+        for (const day of [5, 3]) {
+          const box = page.getByRole("checkbox", {
+            name: "Present for day " + day,
+            exact: true,
+          });
+          await box.click();
+          await page
+            .locator(
+              'input[aria-label="Present for day ' +
+                day +
+                '"]:checked:disabled',
+            )
+            .waitFor();
+        }
         await click("Close");
       }
       if (name === "Slot Management") {
@@ -105,10 +131,12 @@ export async function browserTest(app) {
       await page.getByRole("columnheader", { name: "Entry date" }).count(),
       1,
     );
+    const dates = await page.locator("tbody td:nth-child(2)").allTextContents();
     assert.deepEqual(
-      await page.locator("tbody td:nth-child(2)").allTextContents(),
-      Array(15).fill("—"),
+      dates.map((d, i) => (d === "—" ? null : i + 1)).filter(Boolean),
+      [3, 5],
     );
+    assert.equal(await page.getByRole("checkbox").count(), 0);
     page.once("dialog", (dialog) => dialog.accept());
     await click("Mark Entry");
     await page.getByText(/Attendance recorded today/).waitFor();
@@ -117,7 +145,7 @@ export async function browserTest(app) {
       await page.getByRole("button", { name: "Mark Entry" }).count(),
       0,
     );
-    assert.equal(await page.getByText("Locked", { exact: true }).count(), 1);
+    assert.equal(await page.getByText("Locked", { exact: true }).count(), 3);
     // Simulate fourteen prior days only in the temporary test schema.
     const { db } = await import("../server/domain.js");
     assert.match(

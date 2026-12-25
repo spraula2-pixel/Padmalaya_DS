@@ -394,7 +394,12 @@ function action(path, fn, method = "patch") {
   route(method, "/admin/" + path, (req) =>
     write(async (tx) => {
       const id = req.params.id || "school";
-      const [previousValue, newValue] = await fn(tx, id, req.body || {});
+      const [previousValue, newValue] = await fn(
+        tx,
+        id,
+        req.body || {},
+        req.subject,
+      );
       await tx.auditLog.create({
         data: {
           adminId: req.subject,
@@ -409,6 +414,24 @@ function action(path, fn, method = "patch") {
     }),
   );
 }
+action("attendance/:id/present", async (tx, id, body, adminId) => {
+  z.object({}).strict().parse(body);
+  const prior = await tx.attendance.findUniqueOrThrow({
+    where: { id },
+    include: { course: { select: { status: true } } },
+  });
+  ensure(
+    prior.course.status === "Active" &&
+      ["Pending", "Absent"].includes(prior.status),
+    "This session is already recorded or closed.",
+  );
+  await tx.$queryRaw`SELECT set_config('padmalaya.marking_admin',${adminId},true)`;
+  const updated = await tx.attendance.update({
+    where: { id },
+    data: { status: "Present" },
+  });
+  return [prior, updated];
+});
 for (const op of ["approve", "reject", "propose"])
   action("bookings/:id/" + op, async (tx, id, p) => {
     const b = await tx.bookingRequest.findUniqueOrThrow({ where: { id } });

@@ -202,7 +202,10 @@ function Profile({ c, act }) {
           </button>
         </>
       )}
-      <History c={c} />
+      <History
+        c={c}
+        markPresent={(id) => act("attendance/" + id + "/present")}
+      />
     </>
   );
 }
@@ -403,7 +406,7 @@ export default function Admin({ run, logout }) {
   const act = (path, p = {}, method = "PATCH") =>
     run(async () => {
       await api("admin/" + path, p, method);
-      open(null);
+      if (!path.startsWith("attendance/")) open(null);
       reload(version + 1);
       notify("Changes saved");
       setTimeout(() => notify(""), 3000);
@@ -545,7 +548,10 @@ export default function Admin({ run, logout }) {
               >
                 {state}
                 <span className={"badge " + state}>
-                  {requests.filter((b) => b.status === state && match(b)).length}
+                  {
+                    requests.filter((b) => b.status === state && match(b))
+                      .length
+                  }
                 </span>
               </button>
             ))}
@@ -636,7 +642,10 @@ export default function Admin({ run, logout }) {
           {modal.b ? (
             <Review b={modal.b} act={act} />
           ) : (
-            <Profile c={modal.c} act={act} />
+            <Profile
+              c={students.find((c) => c.id === modal.c.id) || modal.c}
+              act={act}
+            />
           )}
         </Modal>
       )}

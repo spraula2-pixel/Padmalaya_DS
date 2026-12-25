@@ -176,7 +176,7 @@ export function Verify({ run, success }) {
 }
 export const count = (c, status) =>
   c.days.filter((d) => d.entry.status === status).length;
-export function History({ c, check, enteredToday }) {
+export function History({ c, check, enteredToday, markPresent }) {
   const next = c.days.find(
     (d) => d.entry.status === "Pending" && d.scheduledDate >= today(),
   );
@@ -246,13 +246,33 @@ export function History({ c, check, enteredToday }) {
             <Badge
               value={upcoming && a.status === "Pending" ? "Upcoming" : a.status}
             />,
-            a.status === "Present" ? "Locked" : "—",
+            markPresent &&
+            (a.status === "Present" ||
+              (c.status === "Active" &&
+                ["Pending", "Absent"].includes(a.status))) ? (
+              <label className="flex items-center gap-2 min-h-11 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="w-5 h-5 min-h-0 accent-emerald-700"
+                  aria-label={"Present for day " + a.dayNumber}
+                  checked={a.status === "Present"}
+                  disabled={a.status === "Present"}
+                  onChange={() => markPresent(a.id)}
+                />
+                Present
+              </label>
+            ) : a.status === "Present" ? (
+              "Locked"
+            ) : (
+              "—"
+            ),
           ];
         })}
       />
       <p>
-        Check-in is self-reported and does not independently verify physical
-        presence.
+        {markPresent
+          ? "Check Present to record a session immediately. Saved entries are locked."
+          : "Attendance includes student check-ins and entries recorded by the school."}
       </p>
     </>
   );

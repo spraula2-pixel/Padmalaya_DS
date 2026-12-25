@@ -227,12 +227,33 @@ try {
     {},
     "patch",
   );
+  const [missed] = await db.slotReservation.findMany({
+    where: { enrollmentId: course.id },
+    include: { entry: true },
+  });
+  await db.slotReservation.update({
+    where: { id: missed.id },
+    data: { scheduledDate: past },
+  });
+  await db.attendance.update({
+    where: { id: missed.entry.id },
+    data: { scheduledDate: past },
+  });
+  await refresh();
+  const mark = "admin/attendance/" + missed.entry.id + "/present";
+  await call(student, mark, {}, "patch", 401);
+  await call(admin, mark, {}, "patch");
+  await call(admin, mark, {}, "patch", 409);
+  assert.equal(
+    await db.auditLog.count({ where: { entityId: missed.entry.id } }),
+    1,
+  );
   await call(admin, "admin/enrollments/" + course.id + "/cancel", {}, "patch");
   assert.equal(
     await db.attendance.count({
       where: { enrollmentId: course.id, status: "Cancelled" },
     }),
-    15,
+    14,
   );
   await call(admin, "admin/logout", {});
   await call(admin, "admin/students", undefined, "get", 401);

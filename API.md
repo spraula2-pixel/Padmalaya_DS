@@ -40,6 +40,7 @@ Use YYYY-MM-DD for dates and slot IDs such as 05:00 and 14:30 for IST starts. Th
 | GET or PATCH /admin/students/:id | Use studentId. PATCH accepts personal fields excluding registered phone |
 | PATCH /admin/enrollments/:id/change-slot | Effective date and slot. Use the enrollment id |
 | PATCH /admin/enrollments/:id/cancel or /archive | Empty object |
+| PATCH /admin/attendance/:id/present | Empty object. Marks an active course attendance row present and records the admin action. |
 | GET /admin/attendance | Attendance with student and reservation details. Filtering and CSV run in the browser |
 | GET /admin/schedule?date=2027-04-01 | Reserved days and blocks |
 | POST /admin/slots/block | date, slot and reason |
