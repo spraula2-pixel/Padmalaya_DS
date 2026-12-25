@@ -6,6 +6,7 @@ import {
   api,
   fmt,
   time,
+  entryTime,
   stamp,
   range,
   add,
@@ -241,7 +242,7 @@ export function History({ c, check, enteredToday }) {
             a.dayNumber,
             a.entryTimestamp ? fmt(t.split(" ")[0]) : "—",
             a.dayNumber > 15 ? "Makeup" : range(s),
-            t.split(" ")[1] || "—",
+            entryTime(t.split(" ")[1]),
             <Badge
               value={upcoming && a.status === "Pending" ? "Upcoming" : a.status}
             />,
@@ -265,9 +266,10 @@ export function Student({ run, logout }) {
     <section>
       <div className="row justify-between">
         <h2>My training</h2>
-        <button onClick={logout}>Logout</button>
       </div>
-      <Badge value={b.status} /> Request {b.requestCode}
+      <div className="row request-reference">
+        <Badge value={b.status} /> Request {b.requestCode}
+      </div>
       {b.records.length > 1 && (
         <label>
           My requests

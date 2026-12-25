@@ -253,7 +253,7 @@ function Timetable({ act, view, students, version }) {
   const start = dayjs(date).startOf("month");
   return (
     <>
-      <div className="row">
+      <div className="row calendar-controls">
         <button onClick={() => set(add(date, -1))}>Previous</button>
         <input
           type="date"
@@ -394,6 +394,7 @@ export default function Admin({ run, logout }) {
     [message, notify] = useState("");
   const [data, error] = useData("admin/dashboard", version);
   const [q, search] = useState(""),
+    [bookingStatus, setBookingStatus] = useState("Pending"),
     [shift, setShift] = useState(""),
     [status, setStatus] = useState(""),
     [from, setFrom] = useState(""),
@@ -412,6 +413,7 @@ export default function Admin({ run, logout }) {
   const navigate = (i) => {
     go(i);
     search("");
+    setBookingStatus("Pending");
     setShift("");
     setStatus("");
     setFrom(i === 4 ? today() : "");
@@ -426,7 +428,7 @@ export default function Admin({ run, logout }) {
       .includes(q.trim().toLowerCase());
   const within = (a, b = a) => (!from || b >= from) && (!to || a <= to);
   const filters = (
-    <div className="row">
+    <div className="row record-filters">
       <input
         placeholder="Search name, mobile or ID"
         value={q}
@@ -532,12 +534,29 @@ export default function Admin({ run, logout }) {
             <h3>Recent requests</h3>
           </>
         )}
+        {page === 1 && (
+          <div className="row" role="group" aria-label="Booking status">
+            {["Pending", "Approved", "Rejected"].map((state) => (
+              <button
+                key={state}
+                aria-pressed={bookingStatus === state}
+                className={bookingStatus === state ? "" : "ghost"}
+                onClick={() => setBookingStatus(state)}
+              >
+                {state}
+                <span className={"badge " + state}>
+                  {requests.filter((b) => b.status === state && match(b)).length}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
         {[1, 2, 4].includes(page) && filters}
         {page < 2 && (
           <Table
             headers="Request ID|Name|Mobile|Shift|Time|Start|Submitted (IST)|Status|Actions"
             rows={requests
-              .filter(match)
+              .filter((b) => match(b) && (!page || b.status === bookingStatus))
               .slice(0, page ? undefined : 5)
               .map((b) => [
                 b.requestCode,

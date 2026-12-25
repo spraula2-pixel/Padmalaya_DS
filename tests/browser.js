@@ -25,12 +25,11 @@ export async function browserTest(app) {
       .getByRole("heading", { name: title, exact: true })
       .first()
       .waitFor();
-    assert(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-      title + " horizontal overflow",
-    );
+    for(const width of [320,768,390]){
+      await page.setViewportSize({width,height:844})
+      const overflow=await page.evaluate(()=>Array.from(document.querySelectorAll("html,section,aside,.records,.hero,.actions,.slot-grid")).filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className||el.tagName))
+      assert.deepEqual(overflow,[],title+" "+width+"px overflow: "+overflow)
+    }
   };
   try {
     await page.goto("http://127.0.0.1:5187");
@@ -49,6 +48,7 @@ export async function browserTest(app) {
     await fill("address", "Test street");
     await click("Continue");
     await page.locator("[role=dialog] .slot.Available").first().click();
+    await check("New Booking");
     await click("Review booking");
     await click("Submit Booking Request");
     await click("Done");
@@ -79,6 +79,7 @@ export async function browserTest(app) {
       await click(name);
       await check(name);
       if (name === "Booking Requests") {
+        await page.screenshot({path:".local/requests.png"})
         await click("View request");
         await click("Approve");
         await page.getByText("Changes saved").waitFor();
@@ -111,6 +112,7 @@ export async function browserTest(app) {
     page.once("dialog", (dialog) => dialog.accept());
     await click("Mark Entry");
     await page.getByText(/Attendance recorded today/).waitFor();
+    await check("My training");
     assert.equal(
       await page.getByRole("button", { name: "Mark Entry" }).count(),
       0,

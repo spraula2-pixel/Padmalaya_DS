@@ -7,6 +7,8 @@ export const today = () => clock().slice(0, 10);
 export const add = (d, n) => dayjs(d).add(n, "day").format("YYYY-MM-DD");
 export const fmt = (d) => (d ? dayjs(d).format("DD MMM YYYY") : "—");
 export const time = (t) => dayjs("2000-01-01T" + t).format("hh:mm A");
+export const entryTime = (t) =>
+  t ? dayjs("2000-01-01T" + t).format("hh:mm:ss A") : "—";
 export const range = (s) => time(s.startTime) + " – " + time(s.endTime);
 export const stamp = (t) =>
   t
@@ -101,7 +103,7 @@ export function Slots({ date, onDate, slot, select, end, exclude }) {
   );
   return (
     <>
-      <div className="row justify-between">
+      <div className="row justify-between slot-controls">
         <div className="tabs">
           {shifts.map((s, i) => (
             <button
@@ -139,7 +141,7 @@ export function Slots({ date, onDate, slot, select, end, exclude }) {
       {!slots ? (
         <Wait error={err} />
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+        <div className="slot-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
           {slots
             .filter((s) => s.shift === shift)
             .map((s) => (
@@ -166,12 +168,13 @@ export function Slots({ date, onDate, slot, select, end, exclude }) {
   );
 }
 export function Table({ headers, rows }) {
+  const columns = headers.split("|");
   return rows.length ? (
-    <div className="overflow-x-auto">
+    <div className="records overflow-x-auto" data-first={columns[0]}>
       <table>
         <thead>
           <tr>
-            {headers.split("|").map((h) => (
+            {columns.map((h) => (
               <th key={h}>{h}</th>
             ))}
           </tr>
@@ -180,7 +183,9 @@ export function Table({ headers, rows }) {
           {rows.map((r, i) => (
             <tr key={i}>
               {r.map((x, j) => (
-                <td key={j}>{x}</td>
+                <td key={j} data-label={columns[j]}>
+                  <div>{x}</div>
+                </td>
               ))}
             </tr>
           ))}
