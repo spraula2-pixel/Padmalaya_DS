@@ -38,9 +38,9 @@ try {
   const today = now().slice(0, 10),
     date = add(today, 30);
   await call(other, "admin/dashboard", undefined, "get", 401);
-  await call(admin, "admin/login", { password: process.env.ADMIN_PASSWORD });
   if (process.env.UI_TEST)
     await (await import("./browser.js")).browserTest(app);
+  await call(admin, "admin/login", { password: process.env.ADMIN_PASSWORD });
   const people = ["9876543210", "8765432109"].map((phoneNumber, i) => ({
     fullName: "Test Student " + i,
     phoneNumber,
@@ -255,7 +255,35 @@ try {
     }),
     14,
   );
+  const previous = process.env.ADMIN_PASSWORD,
+    newPassword = randomUUID();
+  const credentials = {
+    currentPassword: previous,
+    newPassword,
+    confirmPassword: newPassword,
+  };
+  const otherAdmin = request.agent(app);
+  await call(otherAdmin, "admin/login", { password: previous });
+  await call(student, "admin/password", credentials, "patch", 401);
+  await call(
+    admin,
+    "admin/password",
+    { ...credentials, currentPassword: "incorrect" },
+    "patch",
+    403,
+  );
+  await call(
+    admin,
+    "admin/password",
+    { ...credentials, confirmPassword: "different" },
+    "patch",
+    400,
+  );
+  await call(admin, "admin/password", credentials, "patch");
+  await call(otherAdmin, "admin/students", undefined, "get", 401);
   await call(admin, "admin/logout", {});
+  await call(otherAdmin, "admin/login", { password: previous }, "post", 401);
+  await call(otherAdmin, "admin/login", { password: newPassword });
   await call(admin, "admin/students", undefined, "get", 401);
   console.log("Integration checks passed");
 } finally {

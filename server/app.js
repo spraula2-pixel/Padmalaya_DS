@@ -58,10 +58,10 @@ const token = (req) =>
   hash(req.headers.cookie?.match(/(?:^|; )pad=([a-f0-9]+)/)?.[1] || "");
 const cookie = { secure: prod, httpOnly: true, sameSite: "lax", path: "/" };
 const expiry = (mins = 30) => new Date(Date.now() + mins * 60000);
-async function session(req, res, role, subject) {
+async function session(req, res, role, subject, client = db) {
   const raw = randomBytes(32).toString("hex");
-  await db.session.deleteMany({ where: { id: token(req) } });
-  await db.session.create({
+  await client.session.deleteMany({ where: { id: token(req) } });
+  await client.session.create({
     data: { id: hash(raw), role, subject, expires: expiry() },
   });
   res.cookie("pad", raw, cookie);
@@ -125,6 +125,9 @@ post(
     }),
   limit(10),
 );
+const passwordInput = z
+  .string()
+  .refine((s) => Buffer.byteLength(s) <= 72, "Password exceeds 72 bytes");
 post(
   "/admin/login",
   async (req, res) => {
@@ -132,13 +135,22 @@ post(
     ensure(
       admin &&
         (await bcrypt.compare(
-          z.string().max(72).parse(req.body.password),
+          passwordInput.parse(req.body.password),
           admin.passwordHash,
         )),
       "Incorrect password",
       401,
     );
-    await session(req, res, "admin", admin.id);
+    await write(async (tx) => {
+      ensure(
+        await tx.admin.findFirst({
+          where: { id: admin.id, passwordHash: admin.passwordHash },
+        }),
+        "Password changed. Sign in again.",
+        401,
+      );
+      await session(req, res, "admin", admin.id, tx);
+    });
   },
   limit(6, 900000),
 );
@@ -177,6 +189,61 @@ for (const role of ["student", "admin"]) {
     res.clearCookie("pad", cookie);
   });
 }
+patch(
+  "/admin/password",
+  async (req) => {
+    const { currentPassword, newPassword, confirmPassword } = z
+      .object({
+        currentPassword: passwordInput,
+        newPassword: passwordInput,
+        confirmPassword: passwordInput,
+      })
+      .strict()
+      .parse(req.body);
+    ensure(
+      newPassword.trim().length >= 14,
+      "Use at least 14 characters for the new password.",
+      400,
+    );
+    ensure(newPassword === confirmPassword, "New passwords do not match.", 400);
+    ensure(
+      newPassword !== currentPassword,
+      "Choose a different password.",
+      400,
+    );
+    const id = req.subject;
+    const admin = await db.admin.findUniqueOrThrow({ where: { id } });
+    ensure(
+      await bcrypt.compare(currentPassword, admin.passwordHash),
+      "Current password is incorrect.",
+      403,
+    );
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    await write(async (tx) => {
+      const result = await tx.admin.updateMany({
+        where: { id, passwordHash: admin.passwordHash },
+        data: { passwordHash },
+      });
+      ensure(
+        result.count === 1,
+        "Password already changed. Sign in again.",
+        409,
+      );
+      await tx.session.deleteMany({
+        where: { role: "admin", subject: id, id: { not: token(req) } },
+      });
+      await tx.auditLog.create({
+        data: {
+          adminId: id,
+          action: "Password changed",
+          entityType: "Admin",
+          entityId: id,
+        },
+      });
+    });
+  },
+  limit(6, 900000),
+);
 async function edit(tx, id, changes) {
   const b = await tx.bookingRequest.findUniqueOrThrow({
     where: { id },

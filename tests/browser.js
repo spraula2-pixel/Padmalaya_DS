@@ -90,6 +90,15 @@ export async function browserTest(app) {
     ]) {
       await click(name);
       await check(name);
+      if (name === "Settings") {
+        const next = crypto.randomUUID();
+        await fill("currentPassword", process.env.ADMIN_PASSWORD);
+        await fill("newPassword", next);
+        await fill("confirmPassword", next);
+        await click("Change Password");
+        await page.getByText(/Admin password changed/).waitFor();
+        process.env.ADMIN_PASSWORD = next;
+      }
       if (name === "Booking Requests") {
         await page.screenshot({ path: ".local/requests.png" });
         await click("View request");

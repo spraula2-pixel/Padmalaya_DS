@@ -209,7 +209,66 @@ function Profile({ c, act }) {
     </>
   );
 }
-function Settings({ act }) {
+function PasswordForm({ run }) {
+  const [visible, show] = useState(false);
+  const [saved, setSaved] = useState(false);
+  return (
+    <form
+      className="border-t pt-5"
+      onInput={() => setSaved(false)}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const values = Object.fromEntries(new FormData(form));
+        run(async () => {
+          await api("admin/password", values, "PATCH");
+          form.reset();
+          show(false);
+          setSaved(true);
+        });
+      }}
+    >
+      <h3>Change admin password</h3>
+      <p>
+        Use at least 14 characters. Other admin sessions will be signed out.
+      </p>
+      {Object.entries({
+        currentPassword: "Current password",
+        newPassword: "New password",
+        confirmPassword: "Confirm new password",
+      }).map(([name, label]) => (
+        <label key={name}>
+          {label}
+          <input
+            required
+            name={name}
+            type={visible ? "text" : "password"}
+            autoComplete={
+              name === "currentPassword" ? "current-password" : "new-password"
+            }
+            minLength={name === "currentPassword" ? 1 : 14}
+            maxLength={72}
+          />
+        </label>
+      ))}
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={visible}
+          onChange={(e) => show(e.target.checked)}
+        />{" "}
+        Show passwords
+      </label>
+      <button>Change Password</button>
+      {saved && (
+        <p role="status" className="text-emerald-700">
+          Admin password changed. You’re still signed in on this device.
+        </p>
+      )}
+    </form>
+  );
+}
+function Settings({ act, run }) {
   const [data, error] = useData("settings"),
     [logs] = useData("admin/audit-logs");
   if (!data) return <Wait error={error} />;
@@ -234,6 +293,7 @@ function Settings({ act }) {
         ))}
         <button>Save settings</button>
       </form>
+      <PasswordForm run={run} />
       <h3>Audit log</h3>
       <Table
         headers="Date (IST)|Action|Record"
@@ -635,7 +695,7 @@ export default function Admin({ run, logout }) {
             <Table headers={headings} rows={rows} />
           </>
         )}
-        {page === 5 && <Settings key={version} act={act} />}
+        {page === 5 && <Settings key={version} act={act} run={run} />}
       </section>
       {modal && (
         <Modal title={modal.title} close={() => open(null)}>
